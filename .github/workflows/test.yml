@@ -1,0 +1,30 @@
+name: Compile and lint a draft
+on:
+  push:
+    branches: [cloud-test]
+permissions:
+  contents: read
+concurrency: cloud-test
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Library and draft
+        run: bash cloud_test.sh prepare
+      - name: Compiled files of Mathlib
+        run: bash cloud_test.sh mathlib
+      - name: Compiled files of Tau Ceti
+        run: bash cloud_test.sh tauceti
+      - name: Compile the draft
+        run: bash cloud_test.sh build
+      - name: Linters
+        run: bash cloud_test.sh lint
+      - name: A wrong draft must fail
+        run: bash cloud_test.sh wrong
+      - name: Size and disk
+        if: always()
+        run: bash cloud_test.sh report
