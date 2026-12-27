@@ -1,0 +1,22 @@
+name: Compile and lint a draft
+on:
+  push:
+    branches: ["draft-test/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: prepare
+        run: bash server.sh prepare
+      - name: mathlib
+        run: bash server.sh mathlib
+      - name: tauceti
+        run: bash server.sh tauceti
+      - name: drafts
+        run: bash server.sh drafts
