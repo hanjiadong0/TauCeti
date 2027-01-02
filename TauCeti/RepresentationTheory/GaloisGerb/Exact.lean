@@ -15,7 +15,6 @@ import Mathlib.Algebra.Homology.ShortComplex.ModuleCat
 import Mathlib.CategoryTheory.Functor.ReflectsIso.Balanced
 import Mathlib.CategoryTheory.Preadditive.LeftExact
 import TauCeti.RepresentationTheory.GaloisGerb.Abelian
-import TauCeti.RepresentationTheory.GaloisGerb.Linear
 import TauCeti.RepresentationTheory.GaloisGerb.MonoEpi
 
 /-!
@@ -37,8 +36,8 @@ colimits can be tested on short exact sequences of the underlying linear maps.
 
 * `CategoryTheory.ShortComplex.gerbRep_exact_iff_function_exact`: a short complex of gerb
   representations is exact exactly when its underlying linear maps are exact.
-* `GroupExtension.GerbRep.preservesFiniteLimits_of_exact` and
-  `GroupExtension.GerbRep.preservesFiniteColimits_of_exact`: an additive functor between
+* `CategoryTheory.Functor.gerbRep_preservesFiniteLimits_of_exact` and
+  `CategoryTheory.Functor.gerbRep_preservesFiniteColimits_of_exact`: an additive functor between
   categories of gerb representations preserves finite limits, or finite colimits, if it preserves
   left exactness, or right exactness, of the underlying linear maps.
 
@@ -152,7 +151,7 @@ variable {F' : Type f'} {K' : Type k'} {X' : Type x'} {E' : Type e'}
 /-- An additive functor between categories of gerb representations preserves finite limits if,
 whenever `f` is injective, `g` is surjective and `f`, `g` are exact on vectors, `G.map f` is
 injective and `G.map f`, `G.map g` are exact on vectors. -/
-theorem preservesFiniteLimits_of_exact
+theorem _root_.CategoryTheory.Functor.gerbRep_preservesFiniteLimits_of_exact
     (h : letI := MulSemiringAction.compHom K S.rightHom
       letI := MulSemiringAction.compHom K' S'.rightHom
       ∀ {U V W : GerbRep.{f, k, x, e, v} S rho} (f : U ⟶ V) (g : V ⟶ W),
@@ -171,7 +170,7 @@ theorem preservesFiniteLimits_of_exact
 /-- An additive functor between categories of gerb representations preserves finite colimits if,
 whenever `f` is injective, `g` is surjective and `f`, `g` are exact on vectors, `G.map g` is
 surjective and `G.map f`, `G.map g` are exact on vectors. -/
-theorem preservesFiniteColimits_of_exact
+theorem _root_.CategoryTheory.Functor.gerbRep_preservesFiniteColimits_of_exact
     (h : letI := MulSemiringAction.compHom K S.rightHom
       letI := MulSemiringAction.compHom K' S'.rightHom
       ∀ {U V W : GerbRep.{f, k, x, e, v} S rho} (f : U ⟶ V) (g : V ⟶ W),
