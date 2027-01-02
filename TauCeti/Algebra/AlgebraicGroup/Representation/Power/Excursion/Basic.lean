@@ -59,6 +59,9 @@ the linearity of `T` is a structure over `p`.
   `G`-equivariant map are values of the functor of one leg. So they are fixed by the constant
   tuples, and `TauCeti.PowerRepAction.RepLinear.excursion_mul_const` and
   `TauCeti.PowerRepAction.RepLinear.excursion_const_mul` follow.
+* `TauCeti.PowerRepAction.RepLinear.asHom_excursion_eq_extension`: the operator as a composite of
+  the values of `extension` at `α` and `β` and the transported action of `γ`, between the unit and
+  counit maps.
 * `TauCeti.PowerRepAction.RepLinear.excursionOperator_tensorUnit`: the operator of the unit datum is
   the identity.
 * `TauCeti.PowerRepAction.RepLinear.excursion_repInflateProjective`: for a representation of `Q^I`,
@@ -414,6 +417,20 @@ theorem asHom_excursion (V : PowerRep R H I) (γ : I → Γ)
   rw [asHom_excursion_eq, Category.assoc]
   exact (Action.coefficient_def _ _ _ _).symm
 
+/-- The excursion operator as a composite of the values of `extension` at `α` and `β` and the
+transported action of `γ` on the value at the restriction of `V` to the diagonal, between the unit
+and counit maps. -/
+theorem asHom_excursion_eq_extension (V : PowerRep R H I) (γ : I → Γ)
+    (α : 𝟙_ _ ⟶ (repDiagonalRestrictProjective n I).obj V)
+    (β : (repDiagonalRestrictProjective n I).obj V ⟶ 𝟙_ _) :
+    (L.excursion h hp V γ α β).asHom =
+      ε (T.underlying Unit) ≫ L.extension h hp (𝟙_ _) ((PowerRep.diagonal R H I).obj V)
+        (η (repRestrictProjective n) ≫ α) ≫ (T.diagonalρ V γ).asHom ≫
+          L.extension h hp ((PowerRep.diagonal R H I).obj V) (𝟙_ _)
+            (β ≫ ε (repRestrictProjective n)) ≫ η (T.underlying Unit) := by
+  rw [asHom_excursion, Action.coefficient_def, creation_apply, annihilation_apply]
+  simp only [PowerRepAction.diagonalρ_apply_asHom, Category.assoc]
+
 /-- For a map of finite types `f : I → J`, the excursion operator of the pullback of `V` at
 `γ : J → Γ` equals the operator of `V` at `γ ∘ f`. The two invariant maps are transported by
 the comparison of the restrictions to the diagonal. -/
@@ -433,13 +450,11 @@ theorem excursion_repPullbackProjective {J : Type} [Finite J] (f : I → J) (V :
     -- The one-leg functor of the diagonal action is `T.underlying Unit`.
     -- Its action is definitionally `diagonalρ` by `toDiagonalRepAction_ρ`.
     exact T.toDiagonalRepAction.ρ_pullback f γ V
-  simp only [asHom_excursion_eq, creation_apply, annihilation_apply, Category.assoc]
-  rw [← Category.assoc (η (repRestrictProjective n)) α, extension_comp, extension_map,
-    extension_comp, extension_map]
-  simp only [Category.assoc, ← reassoc_of% (T.diagonalρ_apply_asHom _ _)]
-  -- The objects of `diagonalρ` use the projection `V` of an action. Those of `extension`
-  -- use `underlying`. The two unfold to the same objects, but `rw` does not match them.
-  erw [reassoc_of% hpull, Iso.inv_hom_id_app_map_assoc]
+  rw [asHom_excursion_eq_extension, asHom_excursion_eq_extension, ← Category.assoc _ α,
+    extension_comp, extension_map, Category.assoc _ β, extension_comp, extension_map]
+  simp only [Category.assoc]
+  rw [← Category.assoc (T.diagonalρ _ γ).asHom, hpull, Category.assoc,
+    Iso.inv_hom_id_app_map_assoc]
 
 /-- A morphism `g : V ⟶ V'` of representations moves from `α` to `β`: the operator of `V'` at the
 image of `α` and at `β` is the operator of `V` at `α` and at the pullback of `β`. -/

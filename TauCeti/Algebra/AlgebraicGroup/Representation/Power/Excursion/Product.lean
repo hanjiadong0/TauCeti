@@ -73,15 +73,9 @@ theorem excursion_tensor (V W : PowerRep R H I) (γ : I → Γ)
   have hu (x y : 𝟙_ E ⟶ 𝟙_ E) : (λ_ _).inv ≫ (x ⊗ₘ y) ≫ (λ_ _).hom = y ≫ x := by
     rw [leftUnitor_inv_comp_tensorHom_assoc, unitors_equal, rightUnitor_naturality,
       ← unitors_equal, Iso.inv_hom_id_assoc]
-  have diagonal (X : PowerRep R H I)
-      (i : 𝟙_ _ ⟶ (P).obj ((D I).obj X)) (j : (P).obj ((D I).obj X) ⟶ 𝟙_ _) :
-      (L.excursion h hp X γ i j).asHom =
-        ε F ≫ L.extension h hp (𝟙_ _) ((D I).obj X) (η P ≫ i) ≫
-          (T.diagonalρ X γ).asHom ≫ L.extension h hp ((D I).obj X) (𝟙_ _) (j ≫ ε P) ≫ η F := by
-    rw [asHom_excursion, Action.coefficient_def, creation_apply, annihilation_apply]
-    simp only [diagonalρ_apply_asHom, Category.assoc]
   apply End.ext
-  rw [End.mul_asHom, diagonal, diagonal, diagonal]
+  rw [End.mul_asHom, asHom_excursion_eq_extension, asHom_excursion_eq_extension,
+    asHom_excursion_eq_extension]
   simp only [repDiagonalRestrictProjective, comp_μ, comp_δ, Category.assoc]
   have hs : η P ≫ (λ_ _).inv ≫ (a ⊗ₘ c) ≫ μ P _ _ ≫ (P).map (μ (D I) V W) =
       (η P ≫ (λ_ _).inv ≫ (a ⊗ₘ c) ≫ μ P _ _) ≫ (P).map (μ (D I) V W) := by

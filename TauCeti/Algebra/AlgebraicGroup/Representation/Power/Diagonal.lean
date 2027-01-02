@@ -52,6 +52,8 @@ the comparisons.
   images of `a` and `b` under the functor for `I`.
 * `TauCeti.DiagonalRepAction.ρ_tensorUnit`: the actions on the value at the trivial representation
   are trivial. This follows from the compatibility with the map from the empty type.
+* `TauCeti.DiagonalRepAction.ρ_comp_map_diagonalExternalTensorIso_hom`: on the value at an external
+  tensor product, a concatenated tuple acts through the two factors.
 * `TauCeti.PowerRepAction.pullbackIso_hom_comp_powerFunctorToDiagonalRepActionIso_hom`: the first
   isomorphism respects the comparisons for the maps of finite types.
 * `TauCeti.DiagonalRepAction.ρ_comp_functorToPowerRepActionIso_hom`: the second isomorphism
@@ -584,6 +586,37 @@ theorem toPowerRepAction_functor : D.toPowerRepAction.functor I = D.powerFunctor
 theorem toPowerRepAction_pullbackIso (f : I → J) :
     D.toPowerRepAction.pullbackIso f = D.powerFunctorPullbackIso f :=
   (rfl)
+
+/-- On the value at an external tensor product, a concatenated tuple acts through the two
+factors. -/
+@[reassoc]
+theorem ρ_comp_map_diagonalExternalTensorIso_hom (V : PowerRep R H I) (W : PowerRep R H J)
+    (γ : I → Γ) (γ' : J → Γ) :
+    (D.ρ (I ⊕ J) (PowerRep.externalTensor V W) (Sum.elim γ γ')).asHom ≫
+        D.functor.map (PowerRep.diagonalExternalTensorIso V W).hom ≫ δ D.functor _ _ =
+      D.functor.map (PowerRep.diagonalExternalTensorIso V W).hom ≫ δ D.functor _ _ ≫
+        ((D.ρ I V γ).asHom ⊗ₘ (D.ρ J W γ').asHom) := by
+  have hl := D.ρ_pullback (Sum.inl : I → I ⊕ J) (Sum.elim γ γ') V
+  have hr := D.ρ_pullback (Sum.inr : J → I ⊕ J) (Sum.elim γ γ') W
+  rw [Sum.elim_comp_inl] at hl
+  rw [Sum.elim_comp_inr] at hr
+  have ht := D.ρ_tensor (I ⊕ J) (Sum.elim γ γ') ((repPullbackProjective R H Sum.inl).obj V)
+    ((repPullbackProjective R H Sum.inr).obj W)
+  have ht' : (D.ρ (I ⊕ J) (PowerRep.externalTensor V W) (Sum.elim γ γ')).asHom ≫
+      δ (PowerRep.diagonal R H (I ⊕ J) ⋙ D.functor) _ _ =
+      δ (PowerRep.diagonal R H (I ⊕ J) ⋙ D.functor) _ _ ≫
+        ((D.ρ (I ⊕ J) ((repPullbackProjective R H Sum.inl).obj V) (Sum.elim γ γ')).asHom ⊗ₘ
+          (D.ρ (I ⊕ J) ((repPullbackProjective R H Sum.inr).obj W) (Sum.elim γ γ')).asHom) := by
+    rw [← cancel_epi (μ (PowerRep.diagonal R H (I ⊕ J) ⋙ D.functor) _ _), ← reassoc_of% ht,
+      Functor.Monoidal.μ_δ, Functor.Monoidal.μ_δ_assoc]
+    exact Category.comp_id _
+  have e : D.functor.map (PowerRep.diagonalExternalTensorIso V W).hom ≫ δ D.functor _ _ =
+      δ (PowerRep.diagonal R H (I ⊕ J) ⋙ D.functor) _ _ ≫
+        (D.functor.map ((PowerRep.diagonalComp R H Sum.inl).hom.app V) ⊗ₘ
+          D.functor.map ((PowerRep.diagonalComp R H Sum.inr).hom.app W)) := by
+    rw [PowerRep.diagonalExternalTensorIso_hom, Functor.map_comp, Category.assoc, ← δ_natural]
+    simp only [comp_δ, Category.assoc]
+  rw [reassoc_of% e, e, reassoc_of% ht', tensorHom_comp_tensorHom, tensorHom_comp_tensorHom, hl, hr]
 
 end DiagonalRepAction
 
