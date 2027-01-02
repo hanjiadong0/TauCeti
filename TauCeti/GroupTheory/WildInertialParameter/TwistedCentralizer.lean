@@ -11,6 +11,7 @@ public import TauCeti.GroupTheory.WildInertialParameter.Basic
 
 import Mathlib.Tactic.Group
 import TauCeti.Algebra.Group.Subgroup.Map
+import TauCeti.GroupTheory.GroupAction.ConjAct
 
 /-!
 # Twisted centralizers of wild inertial parameters
@@ -67,6 +68,9 @@ Langlands parameter of `W × SL₂(ℂ)`, lie in the twisted centralizer.
   `inr ∘ P.subtype` in `H ⋊[α] W`.
 * `TauCeti.WildInertialParameter.smul_eq_self_iff_mem_twistedCentralizer`: conjugation by an
   element of the kernel of `π` fixes `ρ` exactly when the element lies in the twisted centralizer.
+* `TauCeti.WildInertialParameter.twistedCentralizer_le_centralizer_range_iff`: the twisted
+  centralizer of a wild inertial parameter `ρ` lies in the ordinary centralizer of the image of `ρ`
+  exactly when `P` is central in `W`.
 * `TauCeti.WildInertialParameter.map_center_twistedCentralizer`: when `W` has trivial centre,
   the centre of the twisted centralizer inside `L` is the centre of `C(ρ)` fixed by `φ(W)`.
 
@@ -125,6 +129,16 @@ theorem twistedCentralizer_inf_ker :
 theorem centralizer_inf_ker_le_twistedCentralizer :
     Subgroup.centralizer (Set.range ρ) ⊓ π.ker ≤ ρ.twistedCentralizer π :=
   twistedCentralizer_inf_ker (ρ := ρ).ge.trans inf_le_left
+
+/-- For an injective `ρ`, an element `x` of the twisted centralizer centralizes the image of `ρ`
+exactly when `π x` centralizes `P`. -/
+theorem mem_centralizer_range_iff_of_mem_twistedCentralizer (hρ : Function.Injective ρ)
+    (hx : x ∈ ρ.twistedCentralizer π) :
+    x ∈ Subgroup.centralizer (Set.range ρ) ↔ π x ∈ Subgroup.centralizer (P : Set W) := by
+  rw [← MulAut.ker_conjNormal, mem_ker, MulEquiv.ext_iff, Subgroup.mem_centralizer_iff,
+    Set.forall_mem_range]
+  refine forall_congr' fun p ↦ ?_
+  rw [eq_comm, ← mul_inv_eq_iff_eq_mul, hx p, hρ.eq_iff, MulAut.one_apply]
 
 /-- The central elements of `L` in the kernel of `π` lie in the twisted centralizer of `ρ`. -/
 theorem center_inf_ker_le_twistedCentralizer :
@@ -215,6 +229,18 @@ variable {L W : Type*} [Group L] [Group W] {P : Subgroup W} [P.Normal] {π : L �
 theorem map_twistedCentralizer_eq_top : (ρ.toMonoidHom.twistedCentralizer π).map π = ⊤ := by
   obtain ⟨φ, hφ, hρ⟩ := ρ.exists_section
   exact MonoidHom.map_twistedCentralizer_eq_top hφ hρ
+
+/-- The twisted centralizer of a wild inertial parameter `ρ` lies in the ordinary centralizer of
+the image of `ρ` exactly when `P` is central in `W`. -/
+theorem twistedCentralizer_le_centralizer_range_iff :
+    ρ.toMonoidHom.twistedCentralizer π ≤ Subgroup.centralizer (Set.range ρ.toMonoidHom) ↔
+      P ≤ Subgroup.center W := by
+  have hρ : Function.Injective ρ.toMonoidHom := .of_comp (f := π) <| by
+    rw [← MonoidHom.coe_comp, comp_toMonoidHom]
+    exact P.subtype_injective
+  rw [← SetLike.coe_subset_coe (q := Subgroup.center W), ← Subgroup.centralizer_eq_top_iff_subset,
+    eq_top_iff, ← ρ.map_twistedCentralizer_eq_top, Subgroup.map_le_iff_le_comap]
+  exact forall₂_congr fun _ hx ↦ mem_centralizer_range_iff_of_mem_twistedCentralizer hρ hx
 
 /-- The twisted centralizer of a wild inertial parameter `ρ` as an extension of `W` by the
 centralizer of the image of `ρ` in the kernel of `π`. -/
