@@ -10,9 +10,7 @@ public import TauCeti.RingTheory.Huber.TopologicallyFiniteType.Basic
 public import TauCeti.RingTheory.Valuation.Continuous.Basic
 
 import TauCeti.Analysis.Normed.Group.Quotient
-import TauCeti.RingTheory.Huber.Restricted.Noetherian
-import TauCeti.RingTheory.Huber.TopologicallyFiniteType.Complete
-import TauCeti.Topology.Algebra.Ring.Ideal
+import TauCeti.RingTheory.Affinoid.TopologicallyFiniteType
 
 /-!
 # Rational domains seen by continuous valuations
@@ -93,23 +91,20 @@ variable {K : Type*} [NontriviallyNormedField K] [IsUltrametricDist K] [Complete
   {Γ₀ : Type*} [LinearOrderedCommGroupWithZero Γ₀] {v : Valuation A Γ₀}
 
 /-- The case of `TauCeti.Huber.IsTopologicallyFiniteType.rationalDomain_nonempty_of_isContinuous`
-for a continuous surjection `φ` from a normed affinoid algebra `B` onto `A` with `{0}` closed: the
-quotient by the closed kernel, with its residue norm, is a normed affinoid algebra isomorphic to
-`A`. -/
-private theorem rationalDomain_nonempty_of_surjective {B : Type*} [NormedCommRing B]
+for a quotient of a normed affinoid algebra by a closed ideal, where the residue norm is
+available. -/
+private theorem rationalDomain_nonempty_of_quotient {B : Type*} [NormedCommRing B]
     [IsUltrametricDist B] [NormedAlgebra K B] [CompleteSpace B] (hB : IsAffinoidAlgebra K B)
-    (φ : B →A[K] A) (hφ : Function.Surjective φ) (h0 : IsClosed ({0} : Set A))
+    (I : Ideal B) [IsClosed (I : Set B)] (e : (B ⧸ I) ≃A[K] A)
     (hv : v.IsContinuous) (hg : v g ≠ 0) (hf : ∀ i, v (f i) ≤ v g) :
     (rationalDomain K g f).Nonempty := by
-  have : IsClosed ((RingHom.ker ((φ : B →ₐ[K] A) : B →+* A) : Ideal B) : Set B) := by
-    simpa [RingHom.ker_eq] using h0.preimage φ.continuous
-  let e := Ideal.quotientKerAlgEquivOfSurjective (f := (φ : B →ₐ[K] A)) hφ
-  have hC := hB.quotient (RingHom.ker ((φ : B →ₐ[K] A) : B →+* A))
+  have hC := hB.quotient I
   obtain ⟨y, hy⟩ := hC.rationalDomain_nonempty_of_isContinuous (g := e.symm g)
     (f := fun i ↦ e.symm (f i)) (v := v.comap e.toRingEquiv.toRingHom)
-    (hv.comap (ContinuousAlgHom.continuous_quotientKerAlgEquivOfSurjective φ hφ))
-    (by simpa using hg) (by simpa using hf)
-  exact ⟨hC.maximalSpectrumComap e.symm.toAlgHom y, by simpa using hy⟩
+    (hv.comap e.continuous) (by simpa using hg) (by simpa using hf)
+  refine ⟨hC.maximalSpectrumComap e.symm.toAlgEquiv.toAlgHom y, mem_rationalDomain.mpr ?_⟩
+  simp only [IsAffinoidAlgebra.pointNorm_maximalSpectrumComap]
+  exact mem_rationalDomain.mp hy
 
 /-- **A continuous valuation on a rational subset gives a classical point**, for a `K`-algebra
 `A` topologically of finite type. If a continuous valuation `v` on `A` satisfies `v(g) ≠ 0` and
@@ -120,18 +115,8 @@ complete ultrametric residue norm, so this reduces to
 theorem rationalDomain_nonempty_of_isContinuous (hA : IsTopologicallyFiniteType (algebraMap K A))
     (hv : v.IsContinuous) (hg : v g ≠ 0) (hf : ∀ i, v (f i) ≤ v g) :
     (rationalDomain K g f).Nonempty := by
-  -- a continuous surjection `φ` onto `A` from the Gauss-normed Tate algebra
-  obtain ⟨n, π, hπ, hcomp⟩ :=
-    isStrictlyTopologicallyFiniteType_iff.mp hA.isStrictlyTopologicallyFiniteType
-  let ε := (restrictedMvPowerSeriesCompletionGaussAlgEquiv (n := n) (R := K)).symm
-  let π' : restrictedMvPowerSeriesCompletion n K →ₐ[K] A :=
-    { π with commutes' := fun r ↦ congrArg (· r) hcomp }
-  let φ : IsRestricted.subring (R := K) (fun _ : Fin n ↦ 1) →A[K] A :=
-    ⟨π'.comp ε.toAlgHom, hπ.continuous.comp <| by
-      simpa [ε, coe_restrictedMvPowerSeriesCompletionGaussAlgEquiv_symm] using
-        continuous_restrictedMvPowerSeriesCompletionGaussEquiv_symm (n := n) (R := K)⟩
-  exact rationalDomain_nonempty_of_surjective isAffinoidAlgebra_tate φ
-    (hπ.surjective.comp ε.surjective) (by simpa using hA.isClosed_ideal ⊥) hv hg hf
+  obtain ⟨n, I, hI, ⟨e⟩⟩ := hA.exists_continuousAlgEquiv_quotient
+  exact rationalDomain_nonempty_of_quotient isAffinoidAlgebra_tate I e hv hg hf
 
 end Huber.IsTopologicallyFiniteType
 
