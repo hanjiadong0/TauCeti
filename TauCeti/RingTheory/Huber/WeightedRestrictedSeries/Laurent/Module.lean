@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.RingTheory.Huber.WeightedRestrictedSeries.Laurent.Cover
+public import TauCeti.LinearAlgebra.TensorProduct.Prod
 
 import TauCeti.LinearAlgebra.TensorProduct.RightExactness
 
@@ -33,8 +34,8 @@ second map. If `A` is complete and Hausdorff, then it is exact at the last two p
 
 The file `TauCeti.AlgebraicGeometry.Rigid.Affinoid.LaurentCover.Module` has the same sequence for a
 normed ultrametric ring `A`, with the Gauss-normed Laurent fraction algebras as `B₁`, `B₂`, `B₁₂`.
-Here the topology of `A` need not come from a norm. Both files use the general statements of
-`TauCeti.LinearAlgebra.TensorProduct.RightExactness`.
+Here the topology of `A` need not come from a norm. Both files use `TauCeti.patchingDiagonal` and
+the general statements of `TauCeti.LinearAlgebra.TensorProduct.RightExactness`.
 
 ## Main definitions
 
@@ -84,12 +85,13 @@ variable (M : Type*) [AddCommMonoid M] [Module A M]
 presentations `B₁ = A⟨X⟩/(f - X)` and `B₂ = A⟨X⟩/(1 - fX)`. -/
 noncomputable def laurentCoverModuleAugmentation (f : A) :
     M →ₗ[A] (laurentCoverLe A f ⊗[A] M) × (laurentCoverGe A f ⊗[A] M) :=
-  (TensorProduct.mk A (laurentCoverLe A f) M 1).prod (TensorProduct.mk A (laurentCoverGe A f) M 1)
+  patchingDiagonal A (laurentCoverLe A f) (laurentCoverGe A f) M
 
 /-- The augmentation sends `x` to `1 ⊗ x` on both pieces. -/
 @[simp]
 theorem laurentCoverModuleAugmentation_apply (f : A) (x : M) :
-    laurentCoverModuleAugmentation M f x = (1 ⊗ₜ x, 1 ⊗ₜ x) := (rfl)
+    laurentCoverModuleAugmentation M f x = (1 ⊗ₜ x, 1 ⊗ₜ x) :=
+  patchingDiagonal_apply x
 
 /-- The Čech differential `(B₁ ⊗ M) × (B₂ ⊗ M) → B₁₂ ⊗ M` for the quotient presentations
 `B₁ = A⟨X⟩/(f - X)`, `B₂ = A⟨X⟩/(1 - fX)` and `B₁₂ = A⟨X, Y⟩/(1 - XY, f - X)`: the restriction of
@@ -122,13 +124,12 @@ theorem laurentCoverModuleDiff_natural {N : Type*} [AddCommMonoid N] [Module A N
     ψ.lTensor (laurentCoverOverlap A f) (laurentCoverModuleDiff M f z) =
       laurentCoverModuleDiff N f
         (((ψ.lTensor (laurentCoverLe A f)).prodMap (ψ.lTensor (laurentCoverGe A f))) z) :=
-  LinearMap.congr_fun (TensorProduct.lTensor_comp_sub_rTensor _ _ ψ) z
+  LinearMap.congr_fun
+    ((laurentCoverLeToOverlap A f).toLinearMap.lTensor_comp_sub_rTensor _ ψ) z
 
 end Maps
 
 section Exact
-
-variable (M : Type*) [AddCommGroup M] [Module A M]
 
 variable [UniformSpace A] [IsUniformAddGroup A] [NonarchimedeanRing A] [CompleteSpace A]
   [T0Space A]
@@ -138,20 +139,21 @@ private theorem neg_laurentCoverDiff_surjective (f : A) :
     Function.Surjective (-laurentCoverDiff A f) :=
   neg_surjective.comp (laurentCoverDiff_surjective A f)
 
+/-- **Surjectivity in the simple Laurent sequence with coefficients in a module.** Over a complete
+Hausdorff nonarchimedean ring, every element of `B₁₂ ⊗ M` is a difference of restrictions. -/
+theorem laurentCoverModuleDiff_surjective (M : Type*) [AddCommMonoid M] [Module A M] (f : A) :
+    Function.Surjective (laurentCoverModuleDiff M f) :=
+  TensorProduct.sub_rTensor_surjective M (neg_laurentCoverDiff_apply f)
+    (neg_laurentCoverDiff_surjective f)
+
 /-- **Exactness in the middle of the simple Laurent sequence with coefficients in a module.** Over a
 complete Hausdorff nonarchimedean ring, a pair of elements of `B₁ ⊗ M` and `B₂ ⊗ M` has equal
 restrictions to the overlap exactly when it comes from one element of `M`. -/
-theorem exact_laurentCoverModuleAugmentation_laurentCoverModuleDiff (f : A) :
+theorem exact_laurentCoverModuleAugmentation_laurentCoverModuleDiff (M : Type*) [AddCommGroup M]
+    [Module A M] (f : A) :
     Function.Exact (laurentCoverModuleAugmentation M f) (laurentCoverModuleDiff M f) :=
-  TensorProduct.exact_prod_mk_one_sub_rTensor M (neg_laurentCoverDiff_apply f)
+  exact_patchingDiagonal_sub_rTensor M (neg_laurentCoverDiff_apply f)
     (fun z ↦ by simpa using exact_algebraMap_laurentCoverDiff A f z)
-    (neg_laurentCoverDiff_surjective f)
-
-/-- **Surjectivity in the simple Laurent sequence with coefficients in a module.** Over a complete
-Hausdorff nonarchimedean ring, every element of `B₁₂ ⊗ M` is a difference of restrictions. -/
-theorem laurentCoverModuleDiff_surjective (f : A) :
-    Function.Surjective (laurentCoverModuleDiff M f) :=
-  TensorProduct.sub_rTensor_surjective M (neg_laurentCoverDiff_apply f)
     (neg_laurentCoverDiff_surjective f)
 
 end Exact

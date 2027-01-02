@@ -27,6 +27,12 @@ product `P × Q` of an `A`-module and a `B`-module recovers `P` (and similarly f
 `R → A × B` is moreover bijective, so that `R` is the product ring `A × B`, every `R`-module is
 the product of its base changes to `A` and to `B`.
 
+For two `R`-algebras `B₁` and `B₂` and an `R`-module `M`, the diagonal map
+`M → (B₁ ⊗[R] M) × (B₂ ⊗[R] M)`, `m ↦ (1 ⊗ m, 1 ⊗ m)`, is the structure map `R → B₁ × B₂` tensored
+with `M`. In the same way, the difference of two linear maps `B₁ → C` and `B₂ → C`, tensored with
+`M`, is a map out of `(B₁ ⊗[R] M) × (B₂ ⊗[R] M)`. These are the maps of the sequence of a module on
+a cover with two pieces.
+
 ## Main declarations
 
 * `TensorProduct.prodRightRid`: the identification `M₁ ⊗[R] (M₂ × R) ≃ (M₁ ⊗[R] M₂) × M₁`.
@@ -51,6 +57,12 @@ the product of its base changes to `A` and to `B`.
   exactly when `(f.prod g).lTensor N` is injective.
 * `TensorProduct.rTensor_inl_fst_add_inr_snd`: an element of `(M₂ × M₃) ⊗[R] M₁` is the sum of its
   two components.
+* `TauCeti.patchingDiagonal`: the map `m ↦ (1 ⊗ m, 1 ⊗ m)` from a module to its scalar extensions
+  to two algebras. By `TauCeti.patchingDiagonal_comp_lid` it is the structure map `R → B₁ × B₂`
+  tensored with `M`.
+* `TensorProduct.sub_rTensor_comp_prodLeft`: the difference of `r₂.rTensor M` and `r₁.rTensor M` is
+  the map `(u, v) ↦ r₂ v - r₁ u` tensored with `M`.
+* `LinearMap.lTensor_comp_sub_rTensor`: this difference is natural in `M`.
 * `Submodule.baseChange_prodEquivOfIsCompl_comp_prodRight_symm`: for complementary submodules
   `P` and `Q` of `M`, the scalar extension of `P × Q ≃ M` is the sum of the scalar extensions of
   the inclusions of `P` and `Q`.
@@ -275,7 +287,71 @@ theorem prod_lTensor_injective_iff (f : M₁ →ₗ[R] M₂) (g : M₁ →ₗ[R]
 
 end LTensor
 
+/-- If `d (u, v) = r₂ v - r₁ u`, then `d` tensored with `M` is the difference of `r₂` and `r₁`
+tensored with `M`, up to the identification `(B₁ × B₂) ⊗ M ≃ (B₁ ⊗ M) × (B₂ ⊗ M)`. -/
+theorem sub_rTensor_comp_prodLeft {R B₁ B₂ C : Type*} [CommSemiring R] [AddCommMonoid B₁]
+    [Module R B₁] [AddCommMonoid B₂] [Module R B₂] [AddCommGroup C] [Module R C]
+    {r₁ : B₁ →ₗ[R] C} {r₂ : B₂ →ₗ[R] C} {d : B₁ × B₂ →ₗ[R] C} (M : Type*) [AddCommMonoid M]
+    [Module R M] (hd : ∀ u v, d (u, v) = r₂ v - r₁ u) :
+    (r₂.rTensor M ∘ₗ LinearMap.snd R _ _ - r₁.rTensor M ∘ₗ LinearMap.fst R _ _) ∘ₗ
+      (prodLeft R R B₁ B₂ M).toLinearMap = d.rTensor M := by
+  refine TensorProduct.ext' ?_
+  rintro ⟨u, v⟩ m
+  simp [hd, sub_tmul]
+
 end TensorProduct
+
+/-- The difference of `r₂` and `r₁` tensored with a module is natural in the module. -/
+theorem LinearMap.lTensor_comp_sub_rTensor {R B₁ B₂ C M N : Type*} [CommSemiring R]
+    [AddCommMonoid B₁] [Module R B₁] [AddCommMonoid B₂] [Module R B₂] [AddCommGroup C] [Module R C]
+    [AddCommMonoid M] [Module R M] [AddCommMonoid N] [Module R N]
+    (r₁ : B₁ →ₗ[R] C) (r₂ : B₂ →ₗ[R] C) (ψ : M →ₗ[R] N) :
+    ψ.lTensor C ∘ₗ (r₂.rTensor M ∘ₗ snd R _ _ - r₁.rTensor M ∘ₗ fst R _ _) =
+      (r₂.rTensor N ∘ₗ snd R _ _ - r₁.rTensor N ∘ₗ fst R _ _) ∘ₗ
+        (ψ.lTensor B₁).prodMap (ψ.lTensor B₂) := by
+  refine LinearMap.prod_ext (TensorProduct.ext' fun b m ↦ ?_) (TensorProduct.ext' fun b m ↦ ?_) <;>
+    simp
+
+namespace TauCeti
+
+variable (R B₁ B₂ M : Type*) [CommSemiring R] [Semiring B₁] [Algebra R B₁] [Semiring B₂]
+  [Algebra R B₂] [AddCommMonoid M] [Module R M]
+
+/-- The canonical map `m ↦ (1 ⊗ m, 1 ⊗ m)` from a module to its two scalar extensions. -/
+def patchingDiagonal : M →ₗ[R] (B₁ ⊗[R] M) × (B₂ ⊗[R] M) :=
+  (TensorProduct.mk R B₁ M 1).prod (TensorProduct.mk R B₂ M 1)
+
+variable {R B₁ B₂ M}
+
+/-- The diagonal map sends `m` to `1 ⊗ m` in both scalar extensions. -/
+@[simp]
+theorem patchingDiagonal_apply (m : M) :
+    patchingDiagonal R B₁ B₂ M m = (1 ⊗ₜ m, 1 ⊗ₜ m) :=
+  (rfl)
+
+variable (R B₁ B₂ M)
+
+/-- The diagonal map of `M` is the structure map `R → B₁ × B₂` tensored with `M`, up to the
+identifications `R ⊗ M ≃ M` and `(B₁ × B₂) ⊗ M ≃ (B₁ ⊗ M) × (B₂ ⊗ M)`. -/
+theorem patchingDiagonal_comp_lid :
+    patchingDiagonal R B₁ B₂ M ∘ₗ (TensorProduct.lid R M).toLinearMap =
+      (TensorProduct.prodLeft R R B₁ B₂ M).toLinearMap ∘ₗ
+        (Algebra.linearMap R (B₁ × B₂)).rTensor M := by
+  refine TensorProduct.ext' fun r m ↦ ?_
+  simp only [LinearMap.comp_apply, LinearEquiv.coe_toLinearMap, LinearMap.rTensor_tmul,
+    Algebra.linearMap_apply, Prod.algebraMap_apply, TensorProduct.prodLeft_tmul]
+  simp [Algebra.algebraMap_eq_smul_one, TensorProduct.smul_tmul']
+
+/-- The diagonal map of `M` is injective if and only if the structure map `R → B₁ × B₂` stays
+injective after tensoring with `M`. -/
+theorem patchingDiagonal_injective_iff :
+    Function.Injective (patchingDiagonal R B₁ B₂ M) ↔
+      Function.Injective ((Algebra.linearMap R (B₁ × B₂)).rTensor M) := by
+  have h := congrArg DFunLike.coe (patchingDiagonal_comp_lid R B₁ B₂ M)
+  simp only [LinearMap.coe_comp, LinearEquiv.coe_toLinearMap] at h
+  rw [← EquivLike.injective_comp (TensorProduct.lid R M), h, EquivLike.comp_injective]
+
+end TauCeti
 
 namespace LinearEquiv
 

@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Order.LiminfLimsup
 import Mathlib.Algebra.Order.Group.Pointwise.Interval
 import Mathlib.Tactic.Linarith
 
@@ -14,7 +15,10 @@ import Mathlib.Tactic.Linarith
 
 This file collects elementary lemmas about suprema and infima of sets of real numbers:
 
-* `Real.iInf_neg`: `⨅ i, -f i = -⨆ i, f i` for every real family, bounded or not.
+* `Real.iInf_neg` and `Real.iSup_neg`: `⨅ i, -f i = -⨆ i, f i` and `⨆ i, -f i = -⨅ i, f i` for
+  every real family, bounded or not.
+* `Real.liminf_neg` and `Real.limsup_neg`: `liminf (-u) f = -limsup u f` and
+  `limsup (-u) f = -liminf u f` for every real function and filter, bounded or not.
 * `Real.abs_sSup_image_sub_sSup_image_le` and `Real.abs_sSup_image_sub_sSup_image_le_of_abs_le`:
   a uniform pointwise bound on the difference of two functions bounds the difference of their
   suprema even when the domain is empty or the functions are unbounded above;
@@ -29,6 +33,11 @@ This file collects elementary lemmas about suprema and infima of sets of real nu
 * `Real.le_of_forall_le_half_or_le`: halving. If every value of a function bounded above is at
   most half of each nonnegative upper bound or at most `c ≥ 0`, the function is at most `c`.
 * `Real.sSup_image_mul_const_Icc`: the supremum of `r c` over `r ∈ [a, b]` is `max(a c, b c)`.
+
+## Further results
+
+* `TauCeti.exists_forall_abs_sub_le_of_abs_sub_le_add`: If `|φ x - φ y| ≤ w x + w y` for all `x` and
+  `y`, then there is a constant `a` such that `|φ x - a| ≤ w x` for every `x`.
 -/
 
 public section
@@ -41,6 +50,27 @@ namespace Real
 one unbounded above, both sides are `0`. -/
 protected theorem iInf_neg {ι : Sort*} (f : ι → ℝ) : ⨅ i, -f i = -⨆ i, f i := by
   rw [iSup, ← Real.sInf_neg, ← image_neg_eq_neg, ← range_comp, iInf, Function.comp_def]
+
+/-- The supremum of `-f` is minus the infimum of `f`, for every real family. For an empty family or
+one unbounded below, both sides are `0`. -/
+protected theorem iSup_neg {ι : Sort*} (f : ι → ℝ) : ⨆ i, -f i = -⨅ i, f i := by
+  rw [← neg_neg (⨆ i, -f i), ← Real.iInf_neg]
+  simp only [neg_neg]
+
+/-- The lower limit of `-u` is minus the upper limit of `u`, for every real function and filter.
+Where `u` is not bounded and cobounded, both sides take the same junk value. -/
+protected theorem liminf_neg {α : Type*} (u : α → ℝ) (f : Filter α) :
+    Filter.liminf (-u) f = -Filter.limsup u f := by
+  rw [Filter.liminf_eq, Filter.limsup_eq, ← Real.sSup_neg]
+  congr 1
+  ext a
+  simp [le_neg]
+
+/-- The upper limit of `-u` is minus the lower limit of `u`, for every real function and filter.
+Where `u` is not bounded and cobounded, both sides take the same junk value. -/
+protected theorem limsup_neg {α : Type*} (u : α → ℝ) (f : Filter α) :
+    Filter.limsup (-u) f = -Filter.liminf u f := by
+  rw [← neg_neg (Filter.limsup (-u) f), ← Real.liminf_neg, neg_neg]
 
 /-- If `F ≤ G + c` and `G ≤ F + c` on `U` with `c ≥ 0`, the suprema of `F` and `G` over `U` differ
 by at most `c`. If either image is unbounded above, so is the other and both suprema are `0`. -/
@@ -158,3 +188,37 @@ theorem sSup_image_mul_const_Icc {a b : ℝ} (hab : a ≤ b) (c : ℝ) :
   rw [← uIcc_of_le hab, image_mul_const_uIcc, uIcc, csSup_Icc min_le_max]
 
 end Real
+
+section
+open Set
+
+public section
+
+namespace TauCeti
+
+/-- If `|φ x - φ y| ≤ w x + w y` for all `x` and `y`, then there is a constant `a` such that
+`|φ x - a| ≤ w x` for every `x`.
+
+Compare the centering argument in M. Cipollina, `MCMC.ToMathlib.Probability.Kernel.Contraction`.
+-/
+theorem exists_forall_abs_sub_le_of_abs_sub_le_add {X : Type*} {φ w : X → ℝ}
+    (hlip : ∀ x y, |φ x - φ y| ≤ w x + w y) :
+    ∃ a, ∀ x, |φ x - a| ≤ w x := by
+  rcases isEmpty_or_nonempty X with hX | hX
+  · exact ⟨0, fun x ↦ isEmptyElim x⟩
+  let _ := hX
+  obtain ⟨a, ha, ha'⟩ := exists_between_of_forall_le (range_nonempty fun x ↦ φ x - w x)
+    (range_nonempty fun x ↦ φ x + w x) (by
+      rintro _ ⟨x, rfl⟩ _ ⟨y, rfl⟩
+      linarith [(abs_le.1 (hlip x y)).2])
+  refine ⟨a, fun x ↦ abs_le.2 ⟨?_, ?_⟩⟩
+  · have h : a ≤ φ x + w x := ha' (mem_range_self x)
+    linarith
+  · have h : φ x - w x ≤ a := ha (mem_range_self x)
+    linarith
+
+end TauCeti
+
+end
+
+end

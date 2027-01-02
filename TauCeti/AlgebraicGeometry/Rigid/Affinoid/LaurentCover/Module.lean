@@ -6,7 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.AlgebraicGeometry.Rigid.Affinoid.LaurentCover.Basic
-public import Mathlib.LinearAlgebra.TensorProduct.Prod
+public import TauCeti.LinearAlgebra.TensorProduct.Prod
 import TauCeti.LinearAlgebra.TensorProduct.RightExactness
 import TauCeti.RingTheory.Affinoid.Subdomain.Flat
 import Mathlib.RingTheory.Flat.Equalizer
@@ -41,20 +41,25 @@ namespace TauCeti.LaurentCover
 open TensorProduct
 
 variable {A : Type*} [NormedCommRing A] [IsUltrametricDist A]
-  (M : Type*) [AddCommGroup M] [Module A M]
+  (M : Type*)
 
 local notation "L(" f ")" => LaurentFraction (fun _ : Fin 1 ↦ f) (Fin.elim0 : Fin 0 → A)
 local notation "G(" f ")" => LaurentFraction (Fin.elim0 : Fin 0 → A) (fun _ : Fin 1 ↦ f)
 local notation "O(" f ")" => LaurentFraction (fun _ : Fin 1 ↦ f) (fun _ : Fin 1 ↦ f)
 
+section Maps
+
+variable [AddCommMonoid M] [Module A M]
+
 /-- Restrict an algebraic module element to both pieces of the Laurent cover. -/
 noncomputable def moduleAugmentation (f : A) :
     M →ₗ[A] (L(f) ⊗[A] M) × (G(f) ⊗[A] M) :=
-  (TensorProduct.mk A (L(f)) M 1).prod (TensorProduct.mk A (G(f)) M 1)
+  patchingDiagonal A (L(f)) (G(f)) M
 
 @[simp]
 theorem moduleAugmentation_apply (f : A) (m : M) :
-    moduleAugmentation M f m = (1 ⊗ₜ[A] m, 1 ⊗ₜ[A] m) := (rfl)
+    moduleAugmentation M f m = (1 ⊗ₜ[A] m, 1 ⊗ₜ[A] m) :=
+  patchingDiagonal_apply m
 
 /-- The Laurent differential on algebraic modules: second restriction minus first. -/
 noncomputable def moduleDiff (f : A) :
@@ -68,32 +73,33 @@ theorem moduleDiff_apply (f : A) (u : L(f) ⊗[A] M) (v : G(f) ⊗[A] M) :
       (geToOverlap f).toLinearMap.rTensor M v - (leToOverlap f).toLinearMap.rTensor M u := (rfl)
 
 /-- Restriction to the Laurent pieces commutes with every algebraic module map. -/
-theorem moduleAugmentation_natural {N : Type*} [AddCommGroup N] [Module A N]
+theorem moduleAugmentation_natural {N : Type*} [AddCommMonoid N] [Module A N]
     (f : A) (ψ : M →ₗ[A] N) (m : M) :
     ((ψ.lTensor (L(f))).prodMap (ψ.lTensor (G(f)))) (moduleAugmentation M f m) =
       moduleAugmentation N f (ψ m) := by
   simp
 
 /-- The Laurent differential commutes with every algebraic module map. -/
-theorem moduleDiff_natural {N : Type*} [AddCommGroup N] [Module A N]
+theorem moduleDiff_natural {N : Type*} [AddCommMonoid N] [Module A N]
     (f : A) (ψ : M →ₗ[A] N)
     (z : (L(f) ⊗[A] M) × (G(f) ⊗[A] M)) :
     ψ.lTensor (O(f)) (moduleDiff M f z) =
       moduleDiff N f (((ψ.lTensor (L(f))).prodMap (ψ.lTensor (G(f)))) z) :=
-  LinearMap.congr_fun (TensorProduct.lTensor_comp_sub_rTensor _ _ ψ) z
+  LinearMap.congr_fun ((leToOverlap f).toLinearMap.lTensor_comp_sub_rTensor _ ψ) z
 
-variable [CompleteSpace A]
+/-- Every module section on the Laurent overlap is a difference of restrictions. -/
+theorem moduleDiff_surjective [CompleteSpace A] (f : A) : Function.Surjective (moduleDiff M f) :=
+  TensorProduct.sub_rTensor_surjective M (diff_apply f) (diff_surjective f)
+
+end Maps
+
+variable [AddCommGroup M] [Module A M] [CompleteSpace A]
 
 /-- The kernel of the module Laurent differential is exactly the image of the module
 augmentation; `M` need not be flat or finite. -/
 theorem exact_moduleAugmentation_moduleDiff (f : A) :
     Function.Exact (moduleAugmentation M f) (moduleDiff M f) :=
-  TensorProduct.exact_prod_mk_one_sub_rTensor M (diff_apply f) (exact_algebraMap_diff f)
-    (diff_surjective f)
-
-/-- Every module section on the Laurent overlap is a difference of restrictions. -/
-theorem moduleDiff_surjective (f : A) : Function.Surjective (moduleDiff M f) :=
-  TensorProduct.sub_rTensor_surjective M (diff_apply f) (diff_surjective f)
+  exact_patchingDiagonal_sub_rTensor M (diff_apply f) (exact_algebraMap_diff f) (diff_surjective f)
 
 section Affinoid
 
@@ -111,11 +117,8 @@ theorem moduleAugmentation_injective (f : A) :
   let α := Algebra.linearMap A (L(f) × G(f))
   have hi := LinearMap.lTensor_injective_of_exact_of_flat (diff f) (diff_surjective f)
     α (algebraMap_injective hA f) (exact_algebraMap_diff f) M
-  have hr := (α.lTensor_inj_iff_rTensor_inj M).mp hi
-  apply (EquivLike.injective_comp (TensorProduct.lid A M) _).mp
-  rw [← LinearEquiv.coe_toLinearMap, ← LinearMap.coe_comp, moduleAugmentation,
-    TensorProduct.prod_mk_one_comp_lid]
-  exact (TensorProduct.prodLeft A A (L(f)) (G(f)) M).injective.comp hr
+  exact (patchingDiagonal_injective_iff A (L(f)) (G(f)) M).mpr
+    ((α.lTensor_inj_iff_rTensor_inj M).mp hi)
 
 include hA in
 /-- Compatible algebraic module sections on the two Laurent pieces glue uniquely. -/

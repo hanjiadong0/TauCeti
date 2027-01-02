@@ -424,13 +424,25 @@ theorem comp_mul_right_mem [Mul G] [ContMDiffMul I ∞ G] {f : G × D → ℂ}
 
 variable [Monoid G] [ContMDiffMul I ∞ G]
 
+/-- The smooth functions of finite level are invariant under the right regular action. -/
+theorem toSubmodule_le_comap_rightRegular (y : G × D) : (adelicSmoothFunctions I G D).toSubmodule ≤
+    (adelicSmoothFunctions I G D).toSubmodule.comap (Representation.rightRegular ℂ _ ℂ y) :=
+  fun f hf ↦ by
+    rw [Submodule.mem_comap, Representation.rightRegular_eq_funLeft]
+    exact comp_mul_right_mem hf y
+
 variable (I G D) in
 /-- The restriction of the right regular action to smooth functions of finite level. -/
 def rightTranslate : Representation ℂ (G × D) (adelicSmoothFunctions I G D) :=
   (Representation.rightRegular ℂ (G × D) ℂ).subrepresentation
-    (adelicSmoothFunctions I G D).toSubmodule (fun y f hf ↦ by
-      rw [Submodule.mem_comap, Representation.rightRegular_eq_funLeft]
-      exact comp_mul_right_mem hf y)
+    (adelicSmoothFunctions I G D).toSubmodule toSubmodule_le_comap_rightRegular
+
+/-- Right translation of smooth functions of finite level is a subrepresentation of the right
+regular representation on all functions. -/
+theorem rightTranslate_eq_subrepresentation :
+    rightTranslate I G D = (Representation.rightRegular ℂ (G × D) ℂ).subrepresentation
+      (adelicSmoothFunctions I G D).toSubmodule toSubmodule_le_comap_rightRegular :=
+  (rfl)
 
 @[simp]
 theorem rightTranslate_apply (y : G × D) (f : adelicSmoothFunctions I G D) (p : G × D) :
@@ -463,6 +475,16 @@ theorem rightTranslate_one_mk (t : D) :
     rightTranslate I G D (1, t) = finiteRightTranslate I G D t := by
   refine LinearMap.ext fun f ↦ Subtype.ext (funext fun p ↦ ?_)
   simp only [rightTranslate_apply, mul_one, finiteRightTranslate_apply]
+
+/-- **The finite variable acts smoothly on every space of smooth functions of finite level** which
+is stable under right translation by `D` and by a monoid `P` mapping to `G`: every function has an
+open level. -/
+theorem isSmooth_toRepresentation_comp_inr [SeparatelyContinuousMul D] {P : Type*} [Monoid P]
+    {p : P →* G} (W : Subrepresentation ((rightTranslate I G D).comp (p.prodMap (.id D)))) :
+    Representation.IsSmooth (W.toRepresentation.comp (MonoidHom.inr P D)) := by
+  refine Representation.IsSmooth.of_injective (σ := finiteRightTranslate I G D)
+    ⟨W.toSubmodule.subtype, fun t ↦ LinearMap.ext fun v ↦ ?_⟩ (Submodule.injective_subtype _)
+  simp [Subrepresentation.coe_toRepresentation_apply, ← rightTranslate_one_mk]
 
 /-- Translating twice is translating by the product. -/
 theorem rightTranslate_rightTranslate (y z : G × D) (f : adelicSmoothFunctions I G D) :

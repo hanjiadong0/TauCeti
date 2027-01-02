@@ -5,16 +5,17 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import Mathlib.LinearAlgebra.TensorProduct.Prod
 public import Mathlib.RingTheory.Flat.Equalizer
 public import Mathlib.RingTheory.Localization.Ideal
 public import Mathlib.RingTheory.PowerSeries.Basic
 public import TauCeti.Algebra.Module.LocalizedModule.Kernel
+public import TauCeti.LinearAlgebra.TensorProduct.Prod
 public import TauCeti.RingTheory.Localization.Away.MayerVietoris
 public import TauCeti.RingTheory.LocalRing.Pullback
 public import TauCeti.RingTheory.Pullback
 import Mathlib.RingTheory.Localization.BaseChange
 import Mathlib.Tactic.LinearCombination
+import TauCeti.LinearAlgebra.TensorProduct.RightExactness
 import TauCeti.RingTheory.Ideal.Quotient.QuotientMap
 
 /-!
@@ -39,10 +40,11 @@ Neither `R → R₁` nor `R → R₂` is assumed to be flat.
 ## Main definitions
 
 * `TauCeti.ExactSquare R R₁ R₂ L`: the square of `R`, `R₁`, `R₂`, `L` is exact.
-* `TauCeti.patchingDiagonal R R₁ R₂ M`: the map `m ↦ (1 ⊗ m, 1 ⊗ m)` from an `R`-module `M`
-  to its two scalar extensions.
 * `TauCeti.patchingDifference R R₁ R₂ L M`: the difference of the two scalar extension maps
   `(R₁ ⊗[R] M) × (R₂ ⊗[R] M) → L ⊗[R] M`.
+
+The patching sequence of an `R`-module `M` consists of `TauCeti.patchingDiagonal R R₁ R₂ M`, the map
+`m ↦ (1 ⊗ m, 1 ⊗ m)` from `M` to its two scalar extensions, and `TauCeti.patchingDifference`.
 
 ## Main results
 
@@ -465,10 +467,6 @@ variable (R R₁ R₂ L M : Type*) [CommRing R] [CommRing R₁] [CommRing R₂] 
   [Algebra R R₁] [Algebra R R₂] [Algebra R L] [Algebra R₁ L] [Algebra R₂ L]
   [IsScalarTower R R₁ L] [IsScalarTower R R₂ L] [AddCommGroup M] [Module R M]
 
-/-- The canonical map `m ↦ (1 ⊗ m, 1 ⊗ m)` from a module to its two scalar extensions. -/
-def patchingDiagonal : M →ₗ[R] (R₁ ⊗[R] M) × (R₂ ⊗[R] M) :=
-  (TensorProduct.mk R R₁ M 1).prod (TensorProduct.mk R R₂ M 1)
-
 /-- The difference `(x₁, x₂) ↦ x₁ - x₂` of the two scalar extension maps to the overlap
 `L ⊗[R] M`, with the first piece taken positively. -/
 def patchingDifference : (R₁ ⊗[R] M) × (R₂ ⊗[R] M) →ₗ[R] L ⊗[R] M :=
@@ -476,11 +474,6 @@ def patchingDifference : (R₁ ⊗[R] M) × (R₂ ⊗[R] M) →ₗ[R] L ⊗[R] M
     (-(IsScalarTower.toAlgHom R R₂ L).toLinearMap.rTensor M)
 
 variable {R R₁ R₂ L M}
-
-@[simp]
-theorem patchingDiagonal_apply (m : M) :
-    patchingDiagonal R R₁ R₂ M m = (1 ⊗ₜ m, 1 ⊗ₜ m) :=
-  (rfl)
 
 theorem patchingDifference_apply (x : (R₁ ⊗[R] M) × (R₂ ⊗[R] M)) :
     patchingDifference R R₁ R₂ L M x =
@@ -499,43 +492,27 @@ theorem patchingDifference_comp_patchingDiagonal :
   ext m
   simp
 
-/-- The diagonal `R → R₁ × R₂` of a square, as a linear map. -/
-private def squareDiagonal : R →ₗ[R] R₁ × R₂ :=
-  (Algebra.linearMap R R₁).prod (Algebra.linearMap R R₂)
-
 /-- The difference `R₁ × R₂ → L` of a square, as a linear map. -/
 private def squareDifference : R₁ × R₂ →ₗ[R] L :=
   (IsScalarTower.toAlgHom R R₁ L).toLinearMap ∘ₗ LinearMap.fst R _ _ -
     (IsScalarTower.toAlgHom R R₂ L).toLinearMap ∘ₗ LinearMap.snd R _ _
 
-/-- The patching maps of `M` are the maps of the square tensored with `M`. -/
-private theorem patchingDiagonal_comp_lid :
-    patchingDiagonal R R₁ R₂ M ∘ₗ (TensorProduct.lid R M).toLinearMap =
-      (TensorProduct.prodLeft R R R₁ R₂ M).toLinearMap ∘ₗ
-        (squareDiagonal (R₁ := R₁) (R₂ := R₂)).rTensor M := by
-  refine TensorProduct.ext' fun r m ↦ ?_
-  simp [squareDiagonal, Algebra.algebraMap_eq_smul_one, smul_tmul]
+/-- The difference of a square in the form of `TauCeti.exact_patchingDiagonal_sub_rTensor`: second
+map minus first map, for the negatives of the two maps to `L`. -/
+private theorem squareDifference_apply (a : R₁) (b : R₂) :
+    squareDifference (R := R) (L := L) (a, b) =
+      (-(IsScalarTower.toAlgHom R R₂ L).toLinearMap) b -
+        (-(IsScalarTower.toAlgHom R R₁ L).toLinearMap) a := by
+  simp [squareDifference, neg_add_eq_sub]
 
-private theorem patchingDifference_comp_prodLeft :
-    patchingDifference R R₁ R₂ L M ∘ₗ (TensorProduct.prodLeft R R R₁ R₂ M).toLinearMap =
-      (LinearEquiv.refl R (L ⊗[R] M)).toLinearMap ∘ₗ
-        (squareDifference (R := R) (R₁ := R₁) (R₂ := R₂) (L := L)).rTensor M := by
-  ext x m <;> simp [squareDifference, patchingDifference_apply]
-
-variable (M) in
-/-- The diagonal map of `M` is injective as soon as the diagonal `R → R₁ × R₂` of the square
-stays injective after tensoring with `M`. -/
-private theorem injective_patchingDiagonal_of_injective_rTensor
-    (hM : Function.Injective ((squareDiagonal (R := R) (R₁ := R₁) (R₂ := R₂)).rTensor M)) :
-    Function.Injective (patchingDiagonal R R₁ R₂ M) := by
-  have := patchingDiagonal_comp_lid (R := R) (R₁ := R₁) (R₂ := R₂) (M := M)
-  have hd : ⇑(patchingDiagonal R R₁ R₂ M) = TensorProduct.prodLeft R R R₁ R₂ M ∘
-      squareDiagonal.rTensor M ∘ (TensorProduct.lid R M).symm := by
-    ext1 x
-    simpa using congr($this ((TensorProduct.lid R M).symm x))
-  rw [hd]
-  exact (TensorProduct.prodLeft R R R₁ R₂ M).injective.comp <|
-    hM.comp (TensorProduct.lid R M).symm.injective
+/-- The patching difference in the form of `TauCeti.exact_patchingDiagonal_sub_rTensor`, for the
+negatives of the two maps to `L`. -/
+private theorem patchingDifference_eq_sub_rTensor :
+    patchingDifference R R₁ R₂ L M =
+      (-(IsScalarTower.toAlgHom R R₂ L).toLinearMap).rTensor M ∘ₗ LinearMap.snd R _ _ -
+        (-(IsScalarTower.toAlgHom R R₁ L).toLinearMap).rTensor M ∘ₗ LinearMap.fst R _ _ := by
+  refine LinearMap.ext fun x ↦ ?_
+  simp [patchingDifference_apply, LinearMap.rTensor_neg, neg_add_eq_sub]
 
 /-- For a flat module the patching sequence is exact in the middle as soon as the square is: no
 surjectivity onto the overlap is needed. For arbitrary modules over an exact square see
@@ -544,10 +521,11 @@ theorem exact_patchingDiagonal_patchingDifference_of_flat [Module.Flat R M]
     (h : Function.Exact (fun r : R ↦ (algebraMap R R₁ r, algebraMap R R₂ r))
       fun x : R₁ × R₂ ↦ algebraMap R₁ L x.1 - algebraMap R₂ L x.2) :
     Function.Exact (patchingDiagonal R R₁ R₂ M) (patchingDifference R R₁ R₂ L M) := by
-  have he : Function.Exact (squareDiagonal (R := R) (R₁ := R₁) (R₂ := R₂))
+  have he : Function.Exact (Algebra.linearMap R (R₁ × R₂))
       (squareDifference (R := R) (R₁ := R₁) (R₂ := R₂) (L := L)) := h
-  exact (Function.Exact.iff_of_ladder_linearEquiv patchingDiagonal_comp_lid
-    patchingDifference_comp_prodLeft).mpr (Module.Flat.rTensor_exact M he)
+  rw [patchingDifference_eq_sub_rTensor,
+    exact_patchingDiagonal_sub_rTensor_iff M squareDifference_apply]
+  exact Module.Flat.rTensor_exact M he
 
 /-- **Patching elements of a flat module.** Over a fibre-product square, in which every pair
 `(a, b)` with the same image in `L` comes from exactly one element of `R`, a pair of elements of
@@ -575,7 +553,7 @@ theorem existsUnique_one_tmul_eq_and_one_tmul_eq [Module.Flat R M]
   obtain ⟨m, hm⟩ := (exact_patchingDiagonal_patchingDifference_of_flat hex (x, y)).mp
     ((patchingDifference_apply _).trans (sub_eq_zero.mpr hxy))
   refine ⟨m, Prod.ext_iff.mp ((patchingDiagonal_apply m).symm.trans hm), fun m' hm' ↦ ?_⟩
-  exact injective_patchingDiagonal_of_injective_rTensor M
+  exact (patchingDiagonal_injective_iff R R₁ R₂ M).mpr
     (Module.Flat.rTensor_preserves_injective_linearMap _ hinj)
     (((patchingDiagonal_apply m').trans (Prod.ext hm'.1 hm'.2)).trans hm.symm)
 
@@ -593,30 +571,25 @@ include h
 exact. -/
 theorem surjective_patchingDifference :
     Function.Surjective (patchingDifference R R₁ R₂ L M) := by
-  have hs : Function.Surjective (squareDifference (R := R) (R₁ := R₁) (R₂ := R₂) (L := L)) :=
-    h.surjective
-  have := patchingDifference_comp_prodLeft (R := R) (R₁ := R₁) (R₂ := R₂) (L := L) (M := M)
-  have hc := (LinearMap.rTensor_surjective M hs)
-  intro y
-  obtain ⟨x, rfl⟩ := hc y
-  exact ⟨TensorProduct.prodLeft R R R₁ R₂ M x, by simpa using congr($this x)⟩
+  rw [patchingDifference_eq_sub_rTensor]
+  exact TensorProduct.sub_rTensor_surjective M squareDifference_apply h.surjective
 
 omit [Algebra R L] [IsScalarTower R R₁ L] [IsScalarTower R R₂ L] in
 /-- Tensoring an exact square with a flat module gives an injective diagonal map. -/
 theorem injective_patchingDiagonal [Module.Flat R M] :
     Function.Injective (patchingDiagonal R R₁ R₂ M) :=
-  injective_patchingDiagonal_of_injective_rTensor M <|
+  (patchingDiagonal_injective_iff R R₁ R₂ M).mpr <|
     Module.Flat.rTensor_preserves_injective_linearMap _ h.injective
 
 /-- When the overlap `L` of an exact square is flat over `R`, for instance for the Zariski square
 `exactSquare_of_isCoprime`, the diagonal map of every module is injective. -/
 theorem injective_patchingDiagonal_of_flat_overlap [Module.Flat R L] :
     Function.Injective (patchingDiagonal R R₁ R₂ M) :=
-  injective_patchingDiagonal_of_injective_rTensor M <|
-    (LinearMap.lTensor_inj_iff_rTensor_inj M squareDiagonal).mp <|
+  (patchingDiagonal_injective_iff R R₁ R₂ M).mpr <|
+    (LinearMap.lTensor_inj_iff_rTensor_inj M (Algebra.linearMap R (R₁ × R₂))).mp <|
       LinearMap.lTensor_injective_of_exact_of_flat
         (squareDifference (R := R) (R₁ := R₁) (R₂ := R₂) (L := L)) h.surjective
-        (squareDiagonal (R := R) (R₁ := R₁) (R₂ := R₂)) h.injective h.exact M
+        (Algebra.linearMap R (R₁ × R₂)) h.injective h.exact M
 
 /-- The patching sequence of every module is exact in the middle, by right exactness of tensor
 products: a pair of elements of the two scalar extensions comes from `M` if and only if the two
@@ -625,12 +598,8 @@ needed for injectivity on the left (`ExactSquare.injective_patchingDiagonal`,
 `ExactSquare.injective_patchingDiagonal_of_flat_overlap`). -/
 theorem exact_patchingDiagonal_patchingDifference :
     Function.Exact (patchingDiagonal R R₁ R₂ M) (patchingDifference R R₁ R₂ L M) := by
-  have he : Function.Exact (squareDiagonal (R := R) (R₁ := R₁) (R₂ := R₂))
-      (squareDifference (R := R) (R₁ := R₁) (R₂ := R₂) (L := L)) := h.exact
-  have hs : Function.Surjective (squareDifference (R := R) (R₁ := R₁) (R₂ := R₂) (L := L)) :=
-    h.surjective
-  exact (Function.Exact.iff_of_ladder_linearEquiv patchingDiagonal_comp_lid
-    patchingDifference_comp_prodLeft).mpr (rTensor_exact M he hs)
+  rw [patchingDifference_eq_sub_rTensor]
+  exact exact_patchingDiagonal_sub_rTensor M squareDifference_apply h.exact h.surjective
 
 end ExactSquare
 

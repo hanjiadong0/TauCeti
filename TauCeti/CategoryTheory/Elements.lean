@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.CategoryTheory.Elements
+public import Mathlib.Combinatorics.Quiver.Covering
 public import Mathlib.Combinatorics.Quiver.Subquiver
 public import Mathlib.Data.Set.Prod
 
@@ -20,8 +21,10 @@ when `C` is a groupoid. An arrow of
 object under `z`, and by `z`: its target is the translate `g • z = F.map g z`
 (`CategoryTheory.Functor.Elements.act`). So the total arrows of `F.Elements` are the fiber product
 of the total arrows of `C` and the total space, along the source and the anchor
-(`CategoryTheory.Functor.Elements.totalEquiv`). This is the algebraic description behind the
-topology of action categories of families in `TauCeti.Topology.CategoryTheory.Elements.Basic`.
+(`CategoryTheory.Functor.Elements.totalEquiv`), and the projection to `C` is bijective on the arrows
+out of each object (`CategoryTheory.Functor.Elements.bijective_star_π`). This is the algebraic
+description behind the topology of action categories of families in
+`TauCeti.Topology.CategoryTheory.Elements.Basic`.
 
 An element `x : F.obj X` such that every element of `F` is the image of `x` under a unique arrow
 of `C` is initial in `F.Elements` (`CategoryTheory.Functor.Elements.isInitialOfExistsUnique`); for
@@ -113,6 +116,19 @@ theorem totalEquiv_symm_apply_right
 /-- The target of a total arrow of the category of elements is the translate of its source. -/
 theorem act_totalEquiv (a : Quiver.Total F.Elements) : act F (totalEquiv F a) = a.right := by
   rw [← totalEquiv_symm_apply_right, Equiv.symm_apply_apply]
+
+/-- **The projection of the category of elements is bijective on stars.** For every element `z` of
+`F` over `x`, the arrows out of `z` are the arrows of `C` out of `x`. -/
+theorem bijective_star_π (z : F.Elements) : Function.Bijective ((π F).toPrefunctor.star z) := by
+  refine Function.bijective_iff_has_inverse.2
+    ⟨fun f ↦ ⟨⟨F.map f.2 z.val⟩, homMk f.2 rfl⟩, ?_, fun _ ↦ rfl⟩
+  rintro ⟨y, f⟩
+  -- Generalize the target so that it can be identified with `y`.
+  have key : ∀ (y' : F.Elements) (f' : z ⟶ y'), y' = y → f'.hom ≍ f.hom →
+      (⟨y', f'⟩ : Σ y, (z ⟶ y)) = ⟨y, f⟩ := by
+    rintro y' f' rfl h
+    rw [hom_ext (eq_of_heq h)]
+  exact key _ _ (congrArg (Functor.Elements.mk (obj := y.obj)) f.map_val) HEq.rfl
 
 section Initial
 
@@ -301,6 +317,22 @@ theorem mapElementsAlongEquivalence_functor [F.Full] [F.Faithful] [IsIso α] :
   (rfl)
 
 end BaseChange
+
+universe w
+
+/-- The category of elements of a weight whose values are all singletons is the base category. -/
+theorem _root_.CategoryTheory.Functor.isEquivalence_elementsπ
+    (W : C ⥤ Type w) [∀ c, Nonempty (W.obj c)]
+    [∀ c, Subsingleton (W.obj c)] : (π W).IsEquivalence where
+  full := ⟨fun f ↦ ⟨homMk f (Subsingleton.elim _ _), rfl⟩⟩
+  essSurj := ⟨fun c ↦ ⟨W.elementsMk c (Classical.arbitrary _), ⟨Iso.refl _⟩⟩⟩
+
+/-- The category of elements of the constant weight at a point is the base category. -/
+instance : (π ((Functor.const C).obj PUnit.{w + 1})).IsEquivalence :=
+  have (c : C) : Nonempty (((Functor.const C).obj PUnit.{w + 1}).obj c) := ⟨PUnit.unit⟩
+  have (c : C) : Subsingleton (((Functor.const C).obj PUnit.{w + 1}).obj c) :=
+    inferInstanceAs (Subsingleton PUnit)
+  isEquivalence_elementsπ _
 
 end Functor.Elements
 
